@@ -1,8 +1,36 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    // Legacy v1 document and v12 per-item documents: owner-only access.
     match /users/{uid} {
       allow read, write: if request.auth != null && request.auth.uid == uid;
+
+      match /items/{itemId} {
+        allow read, write: if request.auth != null && request.auth.uid == uid;
+      }
+    }
+
+    // Shared lists: verified sender creates; only sender/recipient can read or delete.
+    match /shares/{shareId} {
+      allow create: if request.auth != null
+        && request.auth.token.email_verified == true
+        && request.resource.data.keys().hasAll(['to','fromUid','from','name','words','status','at'])
+        && request.resource.data.keys().hasOnly(['to','fromUid','from','name','words','status','at'])
+        && request.resource.data.fromUid == request.auth.uid
+        && request.resource.data.from == request.auth.token.email
+        && request.resource.data.to is string
+        && request.resource.data.to.size() <= 254
+        && request.resource.data.to != request.auth.token.email
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.name.size() <= 100
+        && request.resource.data.words is list
+        && request.resource.data.words.size() <= 500
+        && request.resource.data.status == 'pending'
+        && request.resource.data.at is int;
+      allow read, delete: if request.auth != null
+        && (resource.data.fromUid == request.auth.uid
+            || resource.data.to == request.auth.token.email);
     }
   }
 }
