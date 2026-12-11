@@ -1,8 +1,30 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    // Legacy v1 document: readable/writable only by its owner during migration.
     match /users/{uid} {
       allow read, write: if request.auth != null && request.auth.uid == uid;
+
+      // v12 stores each user data item in a separate document.
+      match /items/{itemId} {
+        allow read, write: if request.auth != null && request.auth.uid == uid;
+      }
+    }
+
+    // Shared lists: only verified senders can create; only sender/recipient can read or delete.
+    match /shares/{shareId} {
+      allow create: if request.auth != null
+        && request.auth.token.email_verified == true
+        && request.resource.data.keys().hasAll(['to','fromUid','from','name','words','status','at'])
+        && request.resource.data.keys().hasOnly(['to','fromUid','from','name','words','status','at'])
+        && request.resource.data.fromUid == request.auth.uid
+        && request.resource.data.to is string
+        && request.resource.data.words is list
+        && request.resource.data.words.size() <= 500
+        && request.resource.data.status == 'pending';
+      allow read, delete: if request.auth != null
+        && (resource.data.fromUid == request.auth.uid
+            || resource.data.to == request.auth.token.email);
     }
   }
 }
