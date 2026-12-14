@@ -63,3 +63,8 @@ The quiz module contains deterministic, browser-independent helpers used by the 
 ## Statistics domain extraction
 
 The statistics module contains pure calculations for streaks, XP and levels, daily and weekly summaries, activity-calendar counts, exercise-kind frequencies, achievement eligibility, slow and difficult words, per-list summaries, and the family leaderboard. It has no browser, storage, or DOM dependencies. The report view remains responsible for formatting these results into UI. Focused tests cover the calculations; the existing characterization, smoke, Firestore, and browser E2E suites remain required.
+
+
+## Transient UI state extraction
+
+The first state milestone moves the shared transient UI fields for the install prompt, last view, menu page size, shared-word picker, and word sorting into the browser-independent `src/core/state.js` factory. The application creates one state object and continues to own all event handling and rendering. Account/session state, persistence-backed data, quiz progression, audio resources, and service state remain in `app.js` for later separately tested migrations. The compatibility loader includes the new module so existing smoke tests continue to exercise the same runtime paths.

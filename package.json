@@ -2,13 +2,14 @@
   "name": "my-spelling-practice",
   "private": true,
   "scripts": {
-    "test": "node tests/architecture.test.js && node tests/fsrs.test.js && node tests/quiz.test.js && node tests/statistics.test.js && node tests/unit.test.js && node tests/smoke.test.js",
+    "test": "node tests/architecture.test.js && node tests/fsrs.test.js && node tests/quiz.test.js && node tests/statistics.test.js && node tests/state.test.js && node tests/unit.test.js && node tests/smoke.test.js",
     "e2e": "playwright test",
     "test:rules": "firebase emulators:exec --project spelling-rules-test --only firestore \"node tests/firestore.rules.test.js\"",
     "test:architecture": "node tests/architecture.test.js",
     "test:fsrs": "node tests/fsrs.test.js",
     "test:quiz": "node tests/quiz.test.js",
-    "test:statistics": "node tests/statistics.test.js"
+    "test:statistics": "node tests/statistics.test.js",
+    "test:state": "node tests/state.test.js"
   },
   "devDependencies": {
     "@playwright/test": "^1.48.0",
