@@ -254,7 +254,7 @@ async function testDictionaryIndexedDB() {
   const source = between('const LOCAL=()=>', 'async function onlineSearch');
   const api = vm.runInContext(
     indexedDbModule + '\nconst openIndexedDatabase=openDatabase,indexedDbGet=getValue,indexedDbPut=putValue,indexedDbGetAll=getAllValues,indexedDbGetAllKeys=getAllKeys,indexedDbDelete=deleteValue;\nlet WL=null;\n' + source +
-    "\n({ dbGet, dbSet, loadWL, getWords:()=>WL, getAdded:()=>XW, display:disp })",
+    "\n({ dbGet, dbSet, loadWL, mergeWords:mergeWL, getWords:()=>WL, getAdded:()=>XW, display:disp })",
     context
   );
 
@@ -270,6 +270,41 @@ async function testDictionaryIndexedDB() {
   assert.ok(!words.includes('x'.repeat(41)), 'custom entries longer than 40 characters are filtered');
   assert.equal(api.display('pear'), 'Pear', 'the original display casing is retained when available');
   assert.deepEqual(Array.from(api.getAdded()), ['Pear', 'zebra', 'bad word', 'x'.repeat(41)]);
+  assert.deepEqual(words, [...words].sort(),
+    'the searchable offline dictionary remains sorted for binary-search lookup');
+  assert.equal(words.filter(word => word === 'pear').length, 1,
+    'base and custom dictionary sources are deduplicated case-insensitively');
+
+  api.mergeWords(['  Xylophonic  ', 'pear', 'PEAR', 'two words', 'x'.repeat(41), 'bad!']);
+  const merged = Array.from(api.getWords());
+  assert.equal(merged.filter(word => word === 'xylophonic').length, 1,
+    'custom merges normalize keys and do not create duplicate words');
+  assert.equal(api.display('xylophonic'), 'Xylophonic',
+    'the first accepted mixed-case spelling is retained for display');
+  assert.equal(api.display('pear'), 'pear',
+    'a later lowercase duplicate clears a previously stored display override');
+  assert.deepEqual(merged, [...merged].sort(),
+    'every merge preserves sorted dictionary order');
+  assert.equal(api.loadWL(), api.loadWL(),
+    'concurrent and subsequent loads reuse the same cached load promise');
+
+  const fallbackContext = makeContext({
+    fetch: async () => { throw new Error('offline'); },
+    PACKS: { demo: ['Demo', ['Pear', 'banana=موز', 'invalid phrase']] },
+    UKUS: { color: 'colour' }
+  });
+  const fallbackSource = vm.runInContext(
+    indexedDbModule + '\nconst openIndexedDatabase=openDatabase,indexedDbGet=getValue,indexedDbPut=putValue,indexedDbGetAll=getAllValues,indexedDbGetAllKeys=getAllKeys,indexedDbDelete=deleteValue;\nlet WL=null;\n' + source +
+    "\n({ loadWL, getWords:()=>WL })",
+    fallbackContext
+  );
+  const fallbackWords = Array.from(await fallbackSource.loadWL());
+  assert.ok(fallbackWords.includes('pear') && fallbackWords.includes('banana'),
+    'failed base dictionary fetch falls back to the built-in local packs');
+  assert.ok(fallbackWords.includes('color') && fallbackWords.includes('colour'),
+    'fallback dictionary includes both UK/US spelling variants');
+  assert.ok(!fallbackWords.includes('invalid phrase'),
+    'fallback source words still pass through the same validation rules');
 }
 
 async function testRecordingIndexedDB() {
